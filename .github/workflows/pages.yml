@@ -1,0 +1,42 @@
+# Appli mobile MEZ : publication HTTPS sur GitHub Pages (le Bluetooth web n'est autorisé que sur HTTPS).
+# Seuls les six fichiers de l'appli sont publiés. Dépôt public : GitHub Pages et Actions sont gratuits.
+# Prérequis (une fois) : Settings > Pages > Build and deployment > Source = « GitHub Actions ».
+# Copie de MEZ-Dash/app-mobile (dépôt privé) : les modifications se font là-bas, puis se recopient ici.
+name: Appli mobile MEZ (GitHub Pages)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: app-mobile-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier les fichiers de l'appli
+        run: |
+          set -e
+          for f in index.html app.js proto.js sw.js manifest.webmanifest icon.svg; do test -s "$f"; done
+          node --check app.js
+          node --check proto.js
+          node --check sw.js
+          mkdir -p _site
+          cp index.html app.js proto.js sw.js manifest.webmanifest icon.svg _site/
+          touch _site/.nojekyll
+          ls -la _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

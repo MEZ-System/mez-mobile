@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1216">
+<title>MEZ Mobile</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#0f1216; --card:#181d24; --line:#262d37; --text:#eef2f7; --muted:#8e99a8; --accent:#ed3445; --ok:#3fbf7f; --warn:#e5b34a; --alert:#ff4d5e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:2; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.04em; }
+  header h1 b { color:var(--accent); }
+  #link { margin-left:auto; font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  #dot { width:9px; height:9px; border-radius:50%; background:#555; }
+  #dot.on { background:var(--ok); } #dot.sim { background:var(--warn); }
+  main { padding:14px 16px 28px; max-width:560px; margin:0 auto; display:grid; gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .row { display:flex; gap:10px; }
+  button { font:inherit; color:var(--text); background:#232a34; border:1px solid var(--line); border-radius:12px; padding:12px 14px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); font-weight:600; width:100%; }
+  button:disabled { opacity:.45; cursor:default; }
+  #connectCard p { margin:8px 0 0; color:var(--muted); font-size:14px; }
+  .maps { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .map { padding:18px 10px; text-align:center; border-radius:14px; }
+  .map strong { display:block; font-size:19px; }
+  .map span { font-size:13px; color:var(--muted); }
+  .map.chosen { border-color:var(--text); }
+  .map.active { background:#1f3a2c; border-color:var(--ok); }
+  .map.active.power { background:#3a1f24; border-color:var(--accent); }
+  .title { display:flex; justify-content:space-between; align-items:baseline; }
+  .title h2 { margin:0; font-size:15px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  #activeMap { font-weight:700; }
+  #advice { margin-top:10px; padding:10px 12px; border-radius:10px; font-size:14px; background:#1d232b; border-left:4px solid var(--muted); }
+  #advice.ok { border-color:var(--ok); } #advice.warn { border-color:var(--warn); } #advice.alert { border-color:var(--alert); background:#2b1b1e; }
+  .note { color:var(--muted); font-size:12.5px; margin:10px 0 0; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .g { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .g small { color:var(--muted); font-size:12px; display:block; }
+  .g b { font-size:26px; font-variant-numeric:tabular-nums; }
+  .g i { font-style:normal; color:var(--muted); font-size:13px; margin-left:3px; }
+  .g.big { grid-column:span 2; } .g.big b { font-size:44px; }
+  .g.stale b { color:#59616d; }
+  .bar { height:6px; background:#262d37; border-radius:3px; margin-top:6px; overflow:hidden; }
+  .bar > div { height:100%; width:0; background:var(--accent); transition:width .1s linear; }
+  #log { color:var(--muted); font-size:12px; min-height:1em; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>MEZ</b> Mobile</h1>
+  <div id="link"><span id="dot"></span><span id="linkText">Non connecté</span></div>
+</header>
+<main>
+  <section class="card" id="connectCard">
+    <button class="primary" id="connect">Connecter le MEZ-Dash</button>
+    <div class="row" style="margin-top:10px"><button id="demo" style="flex:1">Démo sans Dash</button><button id="disconnect" style="flex:1" disabled>Déconnecter</button></div>
+    <p id="support"></p>
+  </section>
+
+  <section class="card">
+    <div class="title"><h2>Carto</h2><span id="activeMap">—</span></div>
+    <div class="maps">
+      <button class="map" id="map0" disabled><strong>Roulage</strong><span>carto 1</span></button>
+      <button class="map" id="map1" disabled><strong>Puissance</strong><span>carto 2</span></button>
+    </div>
+    <div id="advice">Pas de données du MEZ-Dash.</div>
+    <p class="note">Le calculateur décide seul : démarrage toujours en Roulage, passage en Puissance seulement pied levé, retour en Roulage immédiat si tu quittes l'appli, si le Bluetooth coupe ou si une protection se déclenche.</p>
+  </section>
+
+  <section>
+    <div class="grid" id="gauges">
+      <div class="g big" data-k="rpm"><small>Régime</small><b>—</b><i>tr/min</i><div class="bar"><div></div></div></div>
+      <div class="g" data-k="boost"><small>Pression turbo</small><b>—</b><i>bar</i></div>
+      <div class="g" data-k="lambda"><small>Lambda (cible)</small><b>—</b><i></i></div>
+      <div class="g" data-k="clt"><small>Eau</small><b>—</b><i>°C</i></div>
+      <div class="g" data-k="iat"><small>Air admission</small><b>—</b><i>°C</i></div>
+      <div class="g" data-k="oil"><small>Pression huile</small><b>—</b><i>bar</i></div>
+      <div class="g" data-k="vbat"><small>Batterie</small><b>—</b><i>V</i></div>
+      <div class="g" data-k="advance"><small>Avance</small><b>—</b><i>°</i></div>
+      <div class="g" data-k="speed"><small>Vitesse</small><b>—</b><i>km/h</i></div>
+      <div class="g" data-k="tps"><small>Papillon</small><b>—</b><i>%</i></div>
+      <div class="g" data-k="fuel"><small>Pression essence</small><b>—</b><i>bar</i></div>
+    </div>
+  </section>
+  <div id="log"></div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

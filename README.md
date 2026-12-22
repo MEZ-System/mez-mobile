@@ -1,0 +1,13 @@
+# MEZ Mobile
+
+Appli web du téléphone pour le MEZ-Dash : 11 valeurs moteur en direct et choix de carto **Roulage / Puissance**, en Bluetooth via le MEZ-Dash. Le calculateur garde toujours la décision et revient en Roulage si le lien se coupe.
+
+Adresse : **https://mez-system.github.io/mez-mobile/** (après activation de GitHub Pages).
+
+- **Android** : ouvrir l'adresse dans Chrome, puis « Ajouter à l'écran d'accueil ».
+- **iPhone** : Safari n'a pas le Bluetooth web. Installer **Bluefy – Web BLE Browser** (gratuit, App Store) et ouvrir l'adresse dedans.
+- Bouton « Démo sans Dash » : essai sans matériel, dans n'importe quel navigateur.
+
+Dans Studio : Stratégies > Boost niveau 2 > Source de la bascule = « Téléphone (Bluetooth via MEZ-Dash) » ou « Interrupteur + téléphone ».
+
+Ce dépôt ne contient que la page web (aucun firmware, aucun secret). Source de référence : `app-mobile/` du dépôt MEZ-Dash. À chaque mise à jour, changer `CACHE` dans `sw.js` pour que les téléphones rechargent.

@@ -1,0 +1,12 @@
+{
+  "name": "MEZ Mobile",
+  "short_name": "MEZ",
+  "description": "Données moteur en direct et choix de carto via le MEZ-Dash (Bluetooth).",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1216",
+  "theme_color": "#0f1216",
+  "lang": "fr",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

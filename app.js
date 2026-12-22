@@ -1,0 +1,187 @@
+// Appli mobile MEZ : connexion Bluetooth au MEZ-Dash, données en direct, choix de carto.
+import {
+  SERVICE_UUID, LIVE_UUID, CMD_UUID, STATUS_UUID, CMD, MAP_FLAG, LIVE_FLAG, SOURCE,
+  decodeLive, decodeStatus, encodeCommand, encodeLive, mapAdvice,
+} from "./proto.js";
+
+const $ = (id) => document.getElementById(id);
+const KEEPALIVE_MS = 500;      // le Dash oublie la demande après 1,5 s sans répétition
+const STALE_MS = 1500;         // données affichées en gris au-delà
+
+let device = null, cmdChar = null, seq = 0, wanted = null, keepTimer = null, writing = false;
+let live = null, liveAt = 0, demoTimer = null;
+
+function log(text) { $("log").textContent = text; }
+
+function setLink(state, text) {
+  $("dot").className = state;
+  $("linkText").textContent = text;
+  const up = state !== "";
+  $("disconnect").disabled = !up;
+  $("connect").disabled = up;
+  $("demo").disabled = up;
+  $("map0").disabled = !up;
+  $("map1").disabled = !up;
+  $("support").classList.toggle("hidden", up);
+  $("support").textContent = navigator.bluetooth
+    ? "Allume le MEZ-Dash. Au premier branchement, le téléphone demande le code à 6 chiffres affiché sur l'écran du Dash."
+    : "Bluetooth web absent : ouvre cette page dans Chrome sur Android (sur iPhone, l'appli Bluefy).";
+}
+
+// ---------- affichage ----------
+const fmt = (v, d) => (v == null || Number.isNaN(v) ? "—" : v.toFixed(d));
+function gauge(key, value, unit, fresh, fraction) {
+  const el = document.querySelector(`.g[data-k="${key}"]`);
+  el.querySelector("b").textContent = value;
+  if (unit != null) el.querySelector("i").textContent = unit;
+  el.classList.toggle("stale", !fresh);
+  const bar = el.querySelector(".bar > div");
+  if (bar) bar.style.width = `${Math.max(0, Math.min(1, fraction ?? 0)) * 100}%`;
+}
+
+function render() {
+  const fresh = live && performance.now() - liveAt < STALE_MS;
+  const l = live ?? {};
+  gauge("rpm", fresh && l.engine ? fmt(l.rpm, 0) : "—", null, fresh && l.engine, (l.rpm ?? 0) / 8000);
+  gauge("boost", fresh && l.engine ? fmt(l.mapKpa / 100 - 1.013, 2) : "—", null, fresh && l.engine);
+  gauge("lambda", fresh && l.sensors ? fmt(l.lambda, 2) : "—", fresh && l.sensors && l.lambdaTarget ? `(${fmt(l.lambdaTarget, 2)})` : "", fresh && l.sensors);
+  gauge("clt", fresh && l.engine ? fmt(l.clt, 0) : "—", null, fresh && l.engine);
+  gauge("iat", fresh && l.sensors ? fmt(l.iat, 0) : "—", null, fresh && l.sensors);
+  gauge("oil", fresh && l.power ? fmt(l.oilKpa / 100, 1) : "—", null, fresh && l.power);
+  gauge("vbat", fresh && l.sensors ? fmt(l.vbat, 1) : "—", null, fresh && l.sensors);
+  gauge("advance", fresh && l.engine && !l.sim ? fmt(l.advance, 1) : "—", null, fresh);
+  gauge("speed", fresh && l.power ? fmt(l.speed, 0) : "—", null, fresh && l.power);
+  gauge("tps", fresh && l.engine ? fmt(l.tps, 0) : "—", null, fresh && l.engine);
+  gauge("fuel", fresh && !l.sim && l.fuelKpa ? fmt(l.fuelKpa / 100, 1) : "—", null, fresh);
+
+  const known = fresh && l.mapKnown;
+  $("activeMap").textContent = known ? (l.activeMap === 1 ? "Puissance active" : "Roulage actif") : "—";
+  for (const m of [0, 1]) {
+    const b = $(`map${m}`);
+    b.classList.toggle("chosen", wanted === m);
+    b.classList.toggle("active", known && l.activeMap === m);
+    b.classList.toggle("power", m === 1);
+  }
+  const advice = mapAdvice(fresh ? live : null, wanted);
+  $("advice").className = advice.tone;
+  $("advice").textContent = advice.text + (known ? ` Source réglée : ${SOURCE[l.mapSource] ?? "?"}.` : "");
+}
+setInterval(render, 100);
+
+function onLive(bytes) {
+  const d = decodeLive(bytes);
+  if (!d) { log("Paquet du Dash refusé (version inconnue)."); return; }
+  live = d; liveAt = performance.now();
+}
+
+// ---------- demande de carto ----------
+async function send(cmd, arg) {
+  if (demoTimer) { demoRequest(cmd, arg); return; }
+  if (!cmdChar || writing) return;
+  writing = true;
+  try {
+    seq = (seq + 1) & 0xff;
+    await cmdChar.writeValueWithResponse(encodeCommand(cmd, arg, seq));
+  } catch (e) {
+    log(`Écriture refusée : ${e.message}. Si le téléphone demande un code, saisis celui affiché sur le Dash.`);
+  } finally { writing = false; }
+}
+
+function choose(map) {
+  wanted = map;
+  clearInterval(keepTimer);
+  send(CMD.MAP, map);
+  // Répétition tant que l'appli est au premier plan : sans elle, le calculateur revient en Roulage.
+  keepTimer = setInterval(() => send(CMD.MAP, wanted), KEEPALIVE_MS);
+  render();
+}
+
+function release() {
+  clearInterval(keepTimer); keepTimer = null;
+  if (wanted != null) send(CMD.RELEASE, 0);
+  wanted = null;
+}
+
+document.addEventListener("visibilitychange", () => {
+  // Appli en arrière-plan ou écran verrouillé : on retire la demande (le calculateur repasse en Roulage).
+  if (document.hidden) { release(); render(); }
+});
+
+// ---------- Bluetooth ----------
+async function connect() {
+  if (!navigator.bluetooth) { log("Ce navigateur n'a pas le Bluetooth web. Utilise Chrome sur Android."); return; }
+  try {
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE_UUID] }] });
+    device.addEventListener("gattserverdisconnected", onDisconnected);
+    setLink("sim", "Connexion…");
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    const liveChar = await service.getCharacteristic(LIVE_UUID);
+    cmdChar = await service.getCharacteristic(CMD_UUID);
+    const statusChar = await service.getCharacteristic(STATUS_UUID);
+    liveChar.addEventListener("characteristicvaluechanged", (e) => onLive(new Uint8Array(e.target.value.buffer)));
+    statusChar.addEventListener("characteristicvaluechanged", (e) => {
+      const s = decodeStatus(new Uint8Array(e.target.value.buffer));
+      if (s && s.result !== 0) log(`Dash : ${s.resultText}.`);
+    });
+    await liveChar.startNotifications();
+    await statusChar.startNotifications();
+    onLive(new Uint8Array((await liveChar.readValue()).buffer));
+    setLink("on", device.name || "MEZ-Dash");
+    log("");
+    // Premier ping chiffré : déclenche l'appairage (code à 6 chiffres affiché sur le Dash) dès la connexion.
+    await send(CMD.PING, 0);
+  } catch (e) {
+    log(`Connexion impossible : ${e.message}`);
+    onDisconnected();
+  }
+}
+
+function onDisconnected() {
+  clearInterval(keepTimer); keepTimer = null; wanted = null; cmdChar = null; live = null;
+  setLink("", "Non connecté");
+}
+
+function disconnect() {
+  if (demoTimer) { stopDemo(); return; }
+  release();
+  if (device?.gatt?.connected) device.gatt.disconnect();
+  onDisconnected();
+}
+
+// ---------- démo (sans matériel) : même logique de bascule que le calculateur, simulée ----------
+const demo = { armed: true, active: 0, phone: null, phoneAt: 0 };
+function demoRequest(cmd, arg) {
+  if (cmd === CMD.MAP) { demo.phone = arg; demo.phoneAt = performance.now(); }
+  if (cmd === CMD.RELEASE) demo.phone = null;
+}
+function startDemo() {
+  setLink("sim", "Démo");
+  demoTimer = setInterval(() => {
+    const t = performance.now() / 1000;
+    const tps = 50 + 50 * Math.sin(t * 0.5);
+    const fresh = demo.phone != null && performance.now() - demo.phoneAt < 1500;
+    const req = fresh && demo.phone === 1;
+    if (!req) { demo.armed = true; demo.active = 0; } else if (demo.armed && tps < 20) demo.active = 1;
+    let flags = (demo.armed ? MAP_FLAG.ARMED : 0) | (fresh ? MAP_FLAG.PHONE_FRESH : 0) | (req ? MAP_FLAG.PHONE_MAP2 : 0);
+    if (req && !demo.active) flags |= MAP_FLAG.PENDING;
+    const boost = demo.active ? 0.8 : 0.5;
+    onLive(encodeLive({
+      flags: LIVE_FLAG.ENGINE | LIVE_FLAG.SENSORS | LIVE_FLAG.POWER | LIVE_FLAG.SAFETY | LIVE_FLAG.MAP | LIVE_FLAG.RELAY_ON,
+      rpm: 1500 + 45 * tps, mapKpa: 101.3 + (tps / 100) * boost * 100, tps, clt: 88 + 2 * Math.sin(t / 9), iat: 31,
+      lambda: tps > 60 ? 0.82 : 1.0, lambdaTarget: tps > 60 ? 0.8 : 1.0, vbat: 14.1, advance: 22 - tps / 10,
+      oilKpa: 250 + 2 * tps, fuelKpa: 400, speed: 60 + 40 * Math.sin(t * 0.2), engineState: 2,
+      activeMap: demo.active, mapFlags: flags, mapSource: 2, relayed: fresh ? demo.phone : null,
+    }));
+  }, 100);
+}
+function stopDemo() { clearInterval(demoTimer); demoTimer = null; onDisconnected(); }
+
+// ---------- démarrage ----------
+$("connect").addEventListener("click", connect);
+$("disconnect").addEventListener("click", disconnect);
+$("demo").addEventListener("click", startDemo);
+$("map0").addEventListener("click", () => choose(0));
+$("map1").addEventListener("click", () => choose(1));
+setLink("", "Non connecté");
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
