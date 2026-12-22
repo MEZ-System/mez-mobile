@@ -11,3 +11,7 @@ Adresse : **https://mez-system.github.io/mez-mobile/** (après activation de Git
 Dans Studio : Stratégies > Boost niveau 2 > Source de la bascule = « Téléphone (Bluetooth via MEZ-Dash) » ou « Interrupteur + téléphone ».
 
 Ce dépôt ne contient que la page web (aucun firmware, aucun secret). Source de référence : `app-mobile/` du dépôt MEZ-Dash. À chaque mise à jour, changer `CACHE` dans `sw.js` pour que les téléphones rechargent.
+
+## Personnaliser l'affichage
+
+Carte « Affichage » : Route (par défaut), Circuit, Réglage ou Tout, puis « Personnaliser » pour choisir les mesures, leur ordre et celles en grand. Le choix reste sur le téléphone. Les alertes et la carto restent toujours visibles.

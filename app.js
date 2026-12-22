@@ -4,6 +4,7 @@ import {
   decodeLive, decodeStatus, encodeCommand, encodeLive, mapAdvice,
 } from "./proto.js";
 import { evaluate, alertInput } from "./alerts.js";
+import { MEASURES, PRESETS, presetLayout, sanitize, toggle, move, setBig, shown } from "./layout.js";
 
 const $ = (id) => document.getElementById(id);
 const KEEPALIVE_MS = 500;      // le Dash oublie la demande après 1,5 s sans répétition
@@ -186,6 +187,67 @@ function disconnect() {
   if (device?.gatt?.connected) device.gatt.disconnect();
   onDisconnected();
 }
+
+// ---------- affichage personnalisable (gardé sur le téléphone) ----------
+const LAYOUT_KEY = "mez.layout";
+let layout = sanitize(localStorage.getItem(LAYOUT_KEY));
+let editing = false;
+
+function setLayout(next) {
+  layout = next;
+  localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  applyLayout();
+}
+
+function applyLayout() {
+  const grid = $("gauges");
+  for (const { k, big } of layout.items) {
+    const el = grid.querySelector(`.g[data-k="${k}"]`);
+    el.classList.remove("hidden"); el.classList.toggle("big", big);
+    grid.append(el);                              // ordre choisi
+  }
+  for (const m of MEASURES) if (!shown(layout, m.k)) grid.querySelector(`.g[data-k="${m.k}"]`).classList.add("hidden");
+  for (const b of $("presets").children) b.setAttribute("aria-pressed", String(b.dataset.p === layout.preset));
+  $("viewHint").textContent = layout.preset === "perso"
+    ? "Affichage personnalisé, gardé sur ce téléphone. Les alertes et la carto restent toujours visibles."
+    : PRESETS[layout.preset].hint;
+  $("customize").textContent = editing ? "Terminé" : "Personnaliser";
+  $("customize").classList.toggle("primary", editing);
+  $("customize").style.width = "auto";
+  $("editor").classList.toggle("hidden", !editing);
+  if (editing) renderEditor();
+}
+
+function renderEditor() {
+  const box = $("editor");
+  box.replaceChildren();
+  const order = [...layout.items.map((x) => x.k), ...MEASURES.map((m) => m.k).filter((k) => !shown(layout, k))];
+  for (const k of order) {
+    const m = MEASURES.find((x) => x.k === k), on = shown(layout, k), item = layout.items.find((x) => x.k === k);
+    const row = document.createElement("div"); row.className = on ? "erow" : "erow off"; row.dataset.k = k;
+    const sw = document.createElement("input"); sw.type = "checkbox"; sw.className = "sw"; sw.checked = on;
+    sw.setAttribute("aria-label", `Afficher ${m.label}`); sw.addEventListener("change", () => setLayout(toggle(layout, k)));
+    const name = document.createElement("span"); name.className = "name"; name.textContent = m.label;
+    const btn = (text, label, fn, disabled, cls) => {
+      const b = document.createElement("button"); b.textContent = text; b.setAttribute("aria-label", label);
+      b.disabled = disabled; if (cls) b.className = cls; b.addEventListener("click", fn); return b;
+    };
+    const i = layout.items.findIndex((x) => x.k === k);
+    row.append(sw, name,
+      btn("Grand", `${m.label} en grand`, () => setLayout(setBig(layout, k, !item.big)), !on, item?.big ? "on" : ""),
+      btn("↑", `Monter ${m.label}`, () => setLayout(move(layout, k, -1)), !on || i === 0),
+      btn("↓", `Descendre ${m.label}`, () => setLayout(move(layout, k, 1)), !on || i === layout.items.length - 1));
+    box.append(row);
+  }
+}
+
+for (const [p, def] of Object.entries(PRESETS)) {
+  const b = document.createElement("button"); b.textContent = def.label; b.dataset.p = p;
+  b.addEventListener("click", () => setLayout(presetLayout(p)));
+  $("presets").append(b);
+}
+$("customize").addEventListener("click", () => { editing = !editing; applyLayout(); });
+applyLayout();
 
 // ---------- démo (sans matériel) : même logique de bascule que le calculateur, simulée ----------
 const demo = { armed: true, active: 0, phone: null, phoneAt: 0 };

@@ -96,6 +96,22 @@
   .g.big b { font-size:40px; }
   .g.big svg { grid-column:2; grid-row:1 / span 2; width:120px; height:70px; }
   .arc-bg { stroke:var(--line); } .arc { stroke:var(--accent); transition:stroke-dashoffset .1s linear; }
+  /* Affichage personnalisable : sélecteur segmenté comme « Débutant | Confirmé » dans Studio. */
+  .seg { display:grid; grid-template-columns:repeat(4,1fr); margin-top:10px; border:1px solid var(--fieldline); border-radius:4px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; min-height:36px; padding:8px 4px; border-left:1px solid var(--fieldline); }
+  .seg button:first-child { border-left:0; }
+  .seg button[aria-pressed="true"] { background:var(--accent); color:#fff; font-weight:600; }
+  #viewHint { margin:8px 0 0; }
+  #editor { margin-top:10px; display:grid; gap:6px; }
+  .erow { display:grid; grid-template-columns:auto 1fr auto auto auto; align-items:center; gap:6px; background:var(--field); border-radius:3px; padding:6px 8px; }
+  .erow.off .name { color:var(--text3); }
+  .erow button { min-height:32px; min-width:34px; padding:4px 8px; }
+  .erow button.on { border-color:var(--live); color:var(--live); }
+  .sw { appearance:none; width:30px; height:16px; border-radius:8px; background:var(--fieldline); position:relative; margin:0; cursor:pointer; }
+  .sw::after { content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:var(--knob,#8B98A9); transition:left .12s; }
+  .sw:checked { background:var(--accent); } .sw:checked::after { left:16px; background:#fff; }
+  .g:not(.big) svg { display:none; }
+  .g.big:not([data-k="rpm"]) { display:block; }
   #log { color:var(--text2); font-size:12px; min-height:1em; }
   .hidden { display:none !important; }
 </style>
@@ -137,6 +153,13 @@
     </div>
     <div id="advice">Pas de données du MEZ-Dash.</div>
     <p class="note">Le calculateur décide seul : démarrage toujours en Roulage, passage en Puissance seulement pied levé, retour en Roulage immédiat si vous quittez l'appli, si le Bluetooth coupe ou si une protection se déclenche.</p>
+  </section>
+
+  <section class="card" id="view">
+    <div class="title"><h2>Affichage</h2><button id="customize" style="min-height:30px;padding:5px 10px">Personnaliser</button></div>
+    <div class="seg" id="presets" role="group" aria-label="Affichages prêts"></div>
+    <p class="muted" id="viewHint"></p>
+    <div id="editor" class="hidden"></div>
   </section>
 
   <section>
