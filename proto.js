@@ -5,7 +5,8 @@ export const LIVE_UUID = "6d657a02-5d1a-4c3e-9f00-6d657a646173";
 export const CMD_UUID = "6d657a03-5d1a-4c3e-9f00-6d657a646173";
 export const STATUS_UUID = "6d657a04-5d1a-4c3e-9f00-6d657a646173";
 export const VERSION = 1;
-export const LIVE_BYTES = 32;
+export const LIVE_BYTES = 36;          // 32 jusqu'au 22/12/2026 (sans les protections) : encore accepté
+export const LIVE_BYTES_V1 = 32;
 export const CMD = { PING: 0, MAP: 1, RELEASE: 2 };
 export const RESULT = { 0: "ok", 1: "trame refusée", 2: "relais désactivé sur le Dash", 3: "calculateur absent" };
 export const LIVE_FLAG = { ENGINE: 1, SENSORS: 2, POWER: 4, SAFETY: 8, MAP: 16, RELAY_ON: 32, SIM: 64 };
@@ -15,9 +16,9 @@ export const SOURCE = { 0: "aucune", 1: "interrupteur", 2: "téléphone", 3: "in
 const u16 = (b, o) => b[o] | (b[o + 1] << 8);
 const s16 = (b, o) => { const v = u16(b, o); return v & 0x8000 ? v - 0x10000 : v; };
 
-// bytes : Uint8Array de 32 octets. Renvoie null si la version ou la taille ne conviennent pas.
+// bytes : Uint8Array de 36 octets (ou 32, Dash d'avant le 22/12 : faults = null). null si la version ou la taille ne conviennent pas.
 export function decodeLive(bytes) {
-  if (!bytes || bytes.length !== LIVE_BYTES || bytes[0] !== VERSION) return null;
+  if (!bytes || (bytes.length !== LIVE_BYTES && bytes.length !== LIVE_BYTES_V1) || bytes[0] !== VERSION) return null;
   const f = bytes[1];
   return {
     flags: f,
@@ -28,6 +29,7 @@ export function decodeLive(bytes) {
     advance: s16(bytes, 18) / 10, oilKpa: u16(bytes, 20), fuelKpa: u16(bytes, 22), speed: u16(bytes, 24) / 10,
     engineState: bytes[26], severity: bytes[27], activeMap: bytes[28], mapFlags: bytes[29], mapSource: bytes[30],
     relayed: bytes[31] === 0xff ? null : bytes[31],
+    faults: bytes.length === LIVE_BYTES ? (u16(bytes, 32) | (u16(bytes, 34) << 16)) >>> 0 : null,
   };
 }
 
@@ -41,6 +43,7 @@ export function encodeLive(v) {
   p16(18, (v.advance ?? 0) * 10); p16(20, v.oilKpa ?? 0); p16(22, v.fuelKpa ?? 0); p16(24, (v.speed ?? 0) * 10);
   b[26] = v.engineState ?? 0; b[27] = v.severity ?? 0; b[28] = v.activeMap ?? 0; b[29] = v.mapFlags ?? 0;
   b[30] = v.mapSource ?? 0; b[31] = v.relayed == null ? 0xff : v.relayed;
+  const faults = (v.faults ?? 0) >>> 0; p16(32, faults & 0xffff); p16(34, faults >>> 16);
   return b;
 }
 

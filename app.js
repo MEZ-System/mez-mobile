@@ -3,6 +3,7 @@ import {
   SERVICE_UUID, LIVE_UUID, CMD_UUID, STATUS_UUID, CMD, MAP_FLAG, LIVE_FLAG, SOURCE,
   decodeLive, decodeStatus, encodeCommand, encodeLive, mapAdvice,
 } from "./proto.js";
+import { evaluate, alertInput } from "./alerts.js";
 
 const $ = (id) => document.getElementById(id);
 const KEEPALIVE_MS = 500;      // le Dash oublie la demande après 1,5 s sans répétition
@@ -67,6 +68,34 @@ function render() {
   $("advice").textContent = advice.text + (known ? ` Source réglée : ${SOURCE[l.mapSource] ?? "?"}.` : "");
 }
 setInterval(render, 100);
+
+// ---------- alertes (mêmes règles et textes que Studio) ----------
+let alertsShown = "";
+function renderAlerts(fresh) {
+  const l = fresh ? live : null;
+  const list = l ? evaluate(alertInput(l)) : [];
+  let none = "Pas de données du MEZ-Dash.";
+  if (l && l.faults == null) none = "Aucune alerte de mesure. Les protections du calculateur demandent un MEZ-Dash à jour.";
+  else if (l && !l.safety) none = "Protections du calculateur pas reçues : rien à signaler sur les mesures.";
+  else if (l) none = "Aucune alerte.";
+  const key = JSON.stringify([list.map((x) => x.title + x.action), none]);
+  if (key === alertsShown) return;   // pas de redessin à chaque paquet : le texte reste lisible
+  alertsShown = key;
+  $("alertCount").textContent = l ? (list.length ? `${list.length}` : "OK") : "—";
+  const box = $("alertList");
+  box.replaceChildren();
+  if (!list.length) { const p = document.createElement("p"); p.className = "none"; p.textContent = none; box.append(p); return; }
+  for (const x of list) {
+    const div = document.createElement("div");
+    div.className = x.critical ? "alert critical" : "alert";
+    const t = document.createElement("strong"); t.textContent = x.title;
+    const p = document.createElement("p"); p.textContent = x.action;
+    const w = document.createElement("small"); w.textContent = x.where;
+    div.append(t, p, w); box.append(div);
+  }
+  if (list.some((x) => x.critical) && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+setInterval(() => renderAlerts(live && performance.now() - liveAt < STALE_MS), 250);
 
 function onLive(bytes) {
   const d = decodeLive(bytes);
@@ -166,12 +195,14 @@ function startDemo() {
     let flags = (demo.armed ? MAP_FLAG.ARMED : 0) | (fresh ? MAP_FLAG.PHONE_FRESH : 0) | (req ? MAP_FLAG.PHONE_MAP2 : 0);
     if (req && !demo.active) flags |= MAP_FLAG.PENDING;
     const boost = demo.active ? 0.8 : 0.5;
+    // Démo : l'eau chauffe quelques secondes toutes les 40 s, pour voir une alerte.
+    const hot = t % 40 > 32;
     onLive(encodeLive({
       flags: LIVE_FLAG.ENGINE | LIVE_FLAG.SENSORS | LIVE_FLAG.POWER | LIVE_FLAG.SAFETY | LIVE_FLAG.MAP | LIVE_FLAG.RELAY_ON,
-      rpm: 1500 + 45 * tps, mapKpa: 101.3 + (tps / 100) * boost * 100, tps, clt: 88 + 2 * Math.sin(t / 9), iat: 31,
+      rpm: 1500 + 45 * tps, mapKpa: 101.3 + (tps / 100) * boost * 100, tps, clt: hot ? 104 : 88 + 2 * Math.sin(t / 9), iat: 31,
       lambda: tps > 60 ? 0.82 : 1.0, lambdaTarget: tps > 60 ? 0.8 : 1.0, vbat: 14.1, advance: 22 - tps / 10,
       oilKpa: 250 + 2 * tps, fuelKpa: 400, speed: 60 + 40 * Math.sin(t * 0.2), engineState: 2,
-      activeMap: demo.active, mapFlags: flags, mapSource: 2, relayed: fresh ? demo.phone : null,
+      activeMap: demo.active, mapFlags: flags, mapSource: 2, relayed: fresh ? demo.phone : null, faults: hot ? 1 << 8 : 0,
     }));
   }, 100);
 }

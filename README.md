@@ -1,6 +1,6 @@
 # MEZ Mobile
 
-Appli web du téléphone pour le MEZ-Dash : 11 valeurs moteur en direct et choix de carto **Roulage / Puissance**, en Bluetooth via le MEZ-Dash. Le calculateur garde toujours la décision et revient en Roulage si le lien se coupe.
+Appli web du téléphone pour le MEZ-Dash : 11 valeurs moteur en direct, **alertes en langage simple** (mêmes textes que Studio) et choix de carto **Roulage / Puissance**, en Bluetooth via le MEZ-Dash. Le calculateur garde toujours la décision et revient en Roulage si le lien se coupe.
 
 Adresse : **https://mez-system.github.io/mez-mobile/** (après activation de GitHub Pages).
 

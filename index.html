@@ -46,6 +46,12 @@
   .g.stale b { color:#59616d; }
   .bar { height:6px; background:#262d37; border-radius:3px; margin-top:6px; overflow:hidden; }
   .bar > div { height:100%; width:0; background:var(--accent); transition:width .1s linear; }
+  #alerts .none { color:var(--muted); font-size:14px; margin-top:8px; }
+  .alert { margin-top:10px; padding:10px 12px; border-radius:10px; background:#2a2414; border-left:4px solid var(--warn); }
+  .alert.critical { background:#2b1b1e; border-color:var(--alert); }
+  .alert strong { display:block; font-size:16px; }
+  .alert p { margin:4px 0 0; font-size:14px; }
+  .alert small { display:block; margin-top:4px; color:var(--muted); font-size:12.5px; }
   #log { color:var(--muted); font-size:12px; min-height:1em; }
   .hidden { display:none !important; }
 </style>
@@ -60,6 +66,11 @@
     <button class="primary" id="connect">Connecter le MEZ-Dash</button>
     <div class="row" style="margin-top:10px"><button id="demo" style="flex:1">Démo sans Dash</button><button id="disconnect" style="flex:1" disabled>Déconnecter</button></div>
     <p id="support"></p>
+  </section>
+
+  <section class="card" id="alerts">
+    <div class="title"><h2>Alertes</h2><span id="alertCount">—</span></div>
+    <div id="alertList"><p class="none">Pas de données du MEZ-Dash.</p></div>
   </section>
 
   <section class="card">
