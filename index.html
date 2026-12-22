@@ -124,7 +124,7 @@
 </header>
 <main>
   <section class="card" id="connectCard">
-    <button class="primary" id="connect">Connecter le MEZ-Dash</button>
+    <button class="primary" id="connect">Connecter</button>
     <div class="row" id="linkRow"><button id="demo" style="flex:1">Démo sans Dash</button><button id="disconnect" style="flex:1" disabled>Déconnecter</button></div>
     <p id="support" class="muted"></p>
   </section>
@@ -132,17 +132,17 @@
   <details class="card guide" id="guide">
     <summary>Premier branchement</summary>
     <ol class="steps">
-      <li><div><b>Reliez le MEZ-Dash au calculateur</b><span>Deux fils du bus CAN : CAN H sur CAN H, CAN L sur CAN L (paire torsadée), plus le + et la masse. Le Dash lit le calculateur, il ne commande rien.</span></div></li>
-      <li><div><b>Mettez le contact</b><span>Le Dash s'allume et affiche les valeurs du moteur. S'il reste à 0, vérifiez les deux fils CAN.</span></div></li>
+      <li><div><b>Reliez le MEZ-Dash ou le MEZ CAN Hub au calculateur</b><span>Deux fils du bus CAN : CAN H sur CAN H, CAN L sur CAN L (paire torsadée), plus le + et la masse. Le boîtier lit le calculateur, il ne commande rien.</span></div></li>
+      <li><div><b>Mettez le contact</b><span>Le boîtier s'allume. Si les valeurs restent à 0 dans l'appli, vérifiez les deux fils CAN.</span></div></li>
       <li><div><b>Dans Studio, autorisez le téléphone</b><span>Stratégies › Boost niveau 2 › Source de la bascule : « Téléphone (Bluetooth via MEZ-Dash) », puis Envoyer au calculateur. Sans ce réglage, l'appli affiche les valeurs mais ne change pas de carto.</span></div></li>
       <li><div><b>Allumez le Bluetooth du téléphone</b><span>Android : Chrome. iPhone : l'appli gratuite Bluefy (Safari n'a pas le Bluetooth web).</span></div></li>
-      <li><div><b>Touchez « Connecter le MEZ-Dash »</b><span>Choisissez « MEZ Dash » dans la liste. La première fois, tapez le code à 6 chiffres affiché en haut de l'écran du Dash. Si « MEZ Dash » n'apparaît pas, le Dash n'a pas encore le logiciel avec Bluetooth.</span></div></li>
+      <li><div><b>Touchez « Connecter »</b><span>Choisissez « MEZ Dash » ou « MEZ Hub » dans la liste. La première fois, tapez le code à 6 chiffres : sur le Dash, il est affiché en haut de l'écran ; sur le Hub, il est sur l'étiquette, et il faut d'abord appuyer sur le bouton APPAIRAGE puis se connecter dans les 60 secondes. Si aucun des deux n'apparaît, le boîtier n'a pas encore le logiciel avec Bluetooth.</span></div></li>
     </ol>
   </details>
 
   <section class="card" id="alerts">
     <div class="title"><h2>Alertes</h2><span class="chip" id="alertCount">—</span></div>
-    <div id="alertList"><p class="none idle">Pas de données du MEZ-Dash.</p></div>
+    <div id="alertList"><p class="none idle">Pas de données du boîtier MEZ.</p></div>
   </section>
 
   <section class="card">
@@ -151,7 +151,7 @@
       <button class="map" id="map0" disabled><strong>Roulage</strong><span>Carto 1</span></button>
       <button class="map" id="map1" disabled><strong>Puissance</strong><span>Carto 2</span></button>
     </div>
-    <div id="advice">Pas de données du MEZ-Dash.</div>
+    <div id="advice">Pas de données du boîtier MEZ.</div>
     <p class="note">Le calculateur décide seul : démarrage toujours en Roulage, passage en Puissance seulement pied levé, retour en Roulage immédiat si vous quittez l'appli, si le Bluetooth coupe ou si une protection se déclenche.</p>
   </section>
 

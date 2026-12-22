@@ -1,4 +1,4 @@
-// Appli mobile MEZ : connexion Bluetooth au MEZ-Dash, données en direct, choix de carto.
+// Appli mobile MEZ : connexion Bluetooth au MEZ-Dash ou au MEZ CAN Hub, données en direct, choix de carto.
 import {
   SERVICE_UUID, LIVE_UUID, CMD_UUID, STATUS_UUID, CMD, MAP_FLAG, LIVE_FLAG, SOURCE,
   decodeLive, decodeStatus, encodeCommand, encodeLive, mapAdvice,
@@ -29,7 +29,7 @@ function setLink(state, text) {
   $("map1").disabled = !up;
   $("support").classList.toggle("hidden", up);
   $("support").textContent = navigator.bluetooth
-    ? "Mettez le contact pour allumer le MEZ-Dash. La première fois, le téléphone demande le code à 6 chiffres affiché sur l'écran du Dash."
+    ? "Mettez le contact pour allumer le MEZ-Dash ou le MEZ CAN Hub. La première fois, le téléphone demande le code à 6 chiffres : sur l'écran du Dash, ou sur l'étiquette du Hub (appuyez d'abord sur son bouton APPAIRAGE)."
     : "Ce navigateur n'a pas le Bluetooth web : ouvrez cette page dans Chrome sur Android, ou dans l'appli Bluefy sur iPhone.";
   if (state === "on") { localStorage.setItem("mez.connected", "1"); $("guide").open = false; }
 }
@@ -82,8 +82,8 @@ let alertsShown = "";
 function renderAlerts(fresh) {
   const l = fresh ? live : null;
   const list = l ? evaluate(alertInput(l)) : [];
-  let none = "Pas de données du MEZ-Dash.";
-  if (l && l.faults == null) none = "Aucune alerte de mesure. Les protections du calculateur demandent un MEZ-Dash à jour.";
+  let none = "Pas de données du boîtier MEZ.";
+  if (l && l.faults == null) none = "Aucune alerte de mesure. Les protections du calculateur demandent un boîtier MEZ à jour.";
   else if (l && !l.safety) none = "Protections du calculateur pas reçues : rien à signaler sur les mesures.";
   else if (l) none = "Aucune alerte.";
   const key = JSON.stringify([list.map((x) => x.title + x.action), none]);
@@ -166,9 +166,9 @@ async function connect() {
     await liveChar.startNotifications();
     await statusChar.startNotifications();
     onLive(new Uint8Array((await liveChar.readValue()).buffer));
-    setLink("on", device.name || "MEZ-Dash");
+    setLink("on", device.name || "Boîtier MEZ");
     log("");
-    // Premier ping chiffré : déclenche l'appairage (code à 6 chiffres affiché sur le Dash) dès la connexion.
+    // Premier ping chiffré : déclenche l'appairage (code à 6 chiffres : écran du Dash ou étiquette du Hub) dès la connexion.
     await send(CMD.PING, 0);
   } catch (e) {
     log(`Connexion impossible : ${e.message}`);

@@ -56,7 +56,7 @@ export function decodeStatus(bytes) {
 
 // Ce que l'appli dit au conducteur sur la carto, à partir du paquet LIVE et de son propre choix.
 export function mapAdvice(live, wanted) {
-  if (!live) return { tone: "idle", text: "Pas de données du MEZ-Dash." };
+  if (!live) return { tone: "idle", text: "Pas de données du boîtier MEZ." };
   if (live.sim) return { tone: "idle", text: "Le Dash est en simulation : rien n'est envoyé au calculateur." };
   if (!live.relayOn) return { tone: "warn", text: "Le Dash ne relaie pas les demandes de carto (calculateur non relié)." };
   if (!live.mapKnown) return { tone: "warn", text: "Le calculateur n'annonce pas deux cartos : dans Studio, Stratégies › Boost niveau 2, choisissez la source « Téléphone »." };
