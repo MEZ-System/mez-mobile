@@ -6,9 +6,10 @@ Adresse : **https://mez-system.github.io/mez-mobile/** (après activation de Git
 
 - **Android** : ouvrir l'adresse dans Chrome, puis « Ajouter à l'écran d'accueil ».
 - **iPhone** : Safari n'a pas le Bluetooth web. Installer **Bluefy – Web BLE Browser** (gratuit, App Store) et ouvrir l'adresse dedans.
+- L'écran reste allumé tant que l'appli est reliée (écran éteint = retour en Roulage).
 - Bouton « Démo sans Dash » : essai sans matériel, dans n'importe quel navigateur.
 
-Dans Studio : Stratégies > Boost niveau 2 > Source de la bascule = « Téléphone (Bluetooth via MEZ-Dash ou MEZ CAN Hub) » ou « Interrupteur + téléphone ».
+Dans Studio : Stratégies > Carto puissance > Source de la bascule = « Téléphone (Bluetooth via MEZ-Dash ou MEZ CAN Hub) » ou « Interrupteur + téléphone », puis « Vérifier et envoyer ».
 
 Ce dépôt ne contient que la page web (aucun firmware, aucun secret). Source de référence : `app-mobile/` du dépôt MEZ-Dash. À chaque mise à jour, changer `CACHE` dans `sw.js` pour que les téléphones rechargent.
 
