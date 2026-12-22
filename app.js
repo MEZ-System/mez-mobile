@@ -31,7 +31,29 @@ function setLink(state, text) {
   $("support").textContent = navigator.bluetooth
     ? "Mettez le contact pour allumer le MEZ-Dash ou le MEZ CAN Hub. La première fois, le téléphone demande le code à 6 chiffres : sur l'écran du Dash, ou sur l'étiquette du Hub (appuyez d'abord sur son bouton APPAIRAGE)."
     : "Ce navigateur n'a pas le Bluetooth web : ouvrez cette page dans Chrome sur Android, ou dans l'appli Bluefy sur iPhone.";
+  keepScreenOn(up);
   if (state === "on") { localStorage.setItem("mez.connected", "1"); $("guide").open = false; }
+}
+
+// ---------- écran allumé ----------
+// Écran éteint = appli en arrière-plan = demande de carto retirée. Tant que le lien est ouvert, l'écran reste donc allumé.
+// Le téléphone rend ce verrou dès que l'appli passe en arrière-plan : il est redemandé au retour.
+let screenLock = null, screenWanted = false, screenAsking = false;
+async function keepScreenOn(on) {
+  screenWanted = on;
+  if (!on) { const lock = screenLock; screenLock = null; lock?.release().catch(() => {}); return; }
+  if (screenLock || screenAsking || document.hidden) return;
+  $("screen").textContent = "";
+  screenAsking = true;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    if (!screenWanted) { lock.release().catch(() => {}); return; }
+    screenLock = lock;
+    lock.addEventListener("release", () => { if (screenLock === lock) screenLock = null; });
+  } catch {
+    // Navigateur sans cette fonction, ou refus (économie d'énergie) : on le dit, le reste marche pareil.
+    if (screenWanted) $("screen").textContent = "Ce téléphone ne laisse pas l'appli garder l'écran allumé : allongez la mise en veille dans ses réglages, sinon la carto repasse en Roulage quand l'écran s'éteint.";
+  } finally { screenAsking = false; }
 }
 
 // ---------- affichage ----------
@@ -143,7 +165,7 @@ function release() {
 
 document.addEventListener("visibilitychange", () => {
   // Appli en arrière-plan ou écran verrouillé : on retire la demande (le calculateur repasse en Roulage).
-  if (document.hidden) { release(); render(); }
+  if (document.hidden) { release(); render(); } else if (screenWanted) keepScreenOn(true);
 });
 
 // ---------- Bluetooth ----------
@@ -179,6 +201,7 @@ async function connect() {
 function onDisconnected() {
   clearInterval(keepTimer); keepTimer = null; wanted = null; cmdChar = null; live = null;
   setLink("", "Non connecté");
+  $("screen").textContent = "";
 }
 
 function disconnect() {
