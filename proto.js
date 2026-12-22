@@ -59,13 +59,13 @@ export function mapAdvice(live, wanted) {
   if (!live) return { tone: "idle", text: "Pas de données du MEZ-Dash." };
   if (live.sim) return { tone: "idle", text: "Le Dash est en simulation : rien n'est envoyé au calculateur." };
   if (!live.relayOn) return { tone: "warn", text: "Le Dash ne relaie pas les demandes de carto (calculateur non relié)." };
-  if (!live.mapKnown) return { tone: "warn", text: "Le calculateur n'annonce pas deux cartos : active-les dans Studio (source téléphone)." };
+  if (!live.mapKnown) return { tone: "warn", text: "Le calculateur n'annonce pas deux cartos : dans Studio, Stratégies › Boost niveau 2, choisissez la source « Téléphone »." };
   if (live.mapSource === 1) return { tone: "warn", text: "Source réglée sur l'interrupteur : le téléphone ne peut pas changer de carto." };
   const f = live.mapFlags;
   if (f & MAP_FLAG.PROTECTION) return { tone: "alert", text: "Protection active : carto 1 imposée par le calculateur." };
   if (wanted === 1 && live.activeMap === 1) return { tone: "ok", text: "Carto puissance active." };
-  if (wanted === 1 && !(f & MAP_FLAG.ARMED)) return { tone: "warn", text: "Carto puissance pas encore armée : choisis Roulage, puis Puissance." };
+  if (wanted === 1 && !(f & MAP_FLAG.ARMED)) return { tone: "warn", text: "Carto puissance pas encore armée : choisissez Roulage, puis Puissance." };
   if (wanted === 1 && live.mapSource === 3 && !(f & MAP_FLAG.SWITCH_ON)) return { tone: "warn", text: "Mets aussi l'interrupteur sur ON : il autorise la carto puissance." };
-  if (wanted === 1) return { tone: "warn", text: "Puissance demandée : lève le pied (papillon sous 20 %) pour basculer." };
+  if (wanted === 1) return { tone: "warn", text: "Puissance demandée : levez le pied (papillon sous 20 %) pour basculer." };
   return { tone: "ok", text: "Carto roulage active." };
 }

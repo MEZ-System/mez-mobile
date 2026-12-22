@@ -15,22 +15,27 @@ let live = null, liveAt = 0, demoTimer = null;
 function log(text) { $("log").textContent = text; }
 
 function setLink(state, text) {
-  $("dot").className = state;
+  $("dot").className = state === "on" ? "chip ok" : state === "sim" ? "chip warn" : "chip";
   $("linkText").textContent = text;
   const up = state !== "";
   $("disconnect").disabled = !up;
   $("connect").disabled = up;
   $("demo").disabled = up;
+  // Connecté : seul « Déconnecter » reste, sur toute la largeur.
+  $("connect").classList.toggle("hidden", up);
+  $("demo").classList.toggle("hidden", up);
   $("map0").disabled = !up;
   $("map1").disabled = !up;
   $("support").classList.toggle("hidden", up);
   $("support").textContent = navigator.bluetooth
-    ? "Allume le MEZ-Dash. Au premier branchement, le téléphone demande le code à 6 chiffres affiché sur l'écran du Dash."
-    : "Bluetooth web absent : ouvre cette page dans Chrome sur Android (sur iPhone, l'appli Bluefy).";
+    ? "Mettez le contact pour allumer le MEZ-Dash. La première fois, le téléphone demande le code à 6 chiffres affiché sur l'écran du Dash."
+    : "Ce navigateur n'a pas le Bluetooth web : ouvrez cette page dans Chrome sur Android, ou dans l'appli Bluefy sur iPhone.";
+  if (state === "on") { localStorage.setItem("mez.connected", "1"); $("guide").open = false; }
 }
 
 // ---------- affichage ----------
-const fmt = (v, d) => (v == null || Number.isNaN(v) ? "—" : v.toFixed(d));
+// Virgule décimale et signe moins typographique, comme Studio.
+const fmt = (v, d) => (v == null || Number.isNaN(v) ? "—" : v.toFixed(d).replace(".", ",").replace(/^-/, "\u2212"));
 function gauge(key, value, unit, fresh, fraction) {
   const el = document.querySelector(`.g[data-k="${key}"]`);
   el.querySelector("b").textContent = value;
@@ -44,6 +49,7 @@ function render() {
   const fresh = live && performance.now() - liveAt < STALE_MS;
   const l = live ?? {};
   gauge("rpm", fresh && l.engine ? fmt(l.rpm, 0) : "—", null, fresh && l.engine, (l.rpm ?? 0) / 8000);
+  $("rpmArc").style.strokeDashoffset = String(100 - Math.max(0, Math.min(1, fresh && l.engine ? l.rpm / 8000 : 0)) * 100);
   gauge("boost", fresh && l.engine ? fmt(l.mapKpa / 100 - 1.013, 2) : "—", null, fresh && l.engine);
   gauge("lambda", fresh && l.sensors ? fmt(l.lambda, 2) : "—", fresh && l.sensors && l.lambdaTarget ? `(${fmt(l.lambdaTarget, 2)})` : "", fresh && l.sensors);
   gauge("clt", fresh && l.engine ? fmt(l.clt, 0) : "—", null, fresh && l.engine);
@@ -57,6 +63,7 @@ function render() {
 
   const known = fresh && l.mapKnown;
   $("activeMap").textContent = known ? (l.activeMap === 1 ? "Puissance active" : "Roulage actif") : "—";
+  $("mapChip").className = known ? (l.activeMap === 1 ? "chip live" : "chip ok") : "chip";
   for (const m of [0, 1]) {
     const b = $(`map${m}`);
     b.classList.toggle("chosen", wanted === m);
@@ -81,10 +88,12 @@ function renderAlerts(fresh) {
   const key = JSON.stringify([list.map((x) => x.title + x.action), none]);
   if (key === alertsShown) return;   // pas de redessin à chaque paquet : le texte reste lisible
   alertsShown = key;
-  $("alertCount").textContent = l ? (list.length ? `${list.length}` : "OK") : "—";
+  const critical = list.some((x) => x.critical);
+  $("alertCount").textContent = l ? (list.length ? `${list.length} active${list.length > 1 ? "s" : ""}` : "Aucun défaut") : "—";
+  $("alertCount").className = !l ? "chip" : critical ? "chip bad" : list.length ? "chip warn" : "chip ok";
   const box = $("alertList");
   box.replaceChildren();
-  if (!list.length) { const p = document.createElement("p"); p.className = "none"; p.textContent = none; box.append(p); return; }
+  if (!list.length) { const p = document.createElement("p"); p.className = l && l.safety && l.faults != null ? "none" : "none idle"; p.textContent = none; box.append(p); return; }
   for (const x of list) {
     const div = document.createElement("div");
     div.className = x.critical ? "alert critical" : "alert";
@@ -93,7 +102,7 @@ function renderAlerts(fresh) {
     const w = document.createElement("small"); w.textContent = x.where;
     div.append(t, p, w); box.append(div);
   }
-  if (list.some((x) => x.critical) && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if (critical && navigator.vibrate) navigator.vibrate([200, 100, 200]);
 }
 setInterval(() => renderAlerts(live && performance.now() - liveAt < STALE_MS), 250);
 
@@ -112,7 +121,7 @@ async function send(cmd, arg) {
     seq = (seq + 1) & 0xff;
     await cmdChar.writeValueWithResponse(encodeCommand(cmd, arg, seq));
   } catch (e) {
-    log(`Écriture refusée : ${e.message}. Si le téléphone demande un code, saisis celui affiché sur le Dash.`);
+    log(`Écriture refusée : ${e.message}. Si le téléphone demande un code, tapez celui affiché sur le Dash.`);
   } finally { writing = false; }
 }
 
@@ -138,7 +147,7 @@ document.addEventListener("visibilitychange", () => {
 
 // ---------- Bluetooth ----------
 async function connect() {
-  if (!navigator.bluetooth) { log("Ce navigateur n'a pas le Bluetooth web. Utilise Chrome sur Android."); return; }
+  if (!navigator.bluetooth) { log("Ce navigateur n'a pas le Bluetooth web : ouvrez la page dans Chrome sur Android ou dans Bluefy sur iPhone."); return; }
   try {
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE_UUID] }] });
     device.addEventListener("gattserverdisconnected", onDisconnected);
@@ -215,4 +224,5 @@ $("demo").addEventListener("click", startDemo);
 $("map0").addEventListener("click", () => choose(0));
 $("map1").addEventListener("click", () => choose(1));
 setLink("", "Non connecté");
+$("guide").open = !localStorage.getItem("mez.connected");   // ouvert tant que le Dash n'a jamais été connecté
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");

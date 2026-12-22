@@ -26,13 +26,14 @@ jobs:
       - name: Vérifier les fichiers de l'appli
         run: |
           set -e
-          for f in index.html app.js proto.js alerts.js sw.js manifest.webmanifest icon.svg; do test -s "$f"; done
+          for f in index.html app.js proto.js alerts.js sw.js manifest.webmanifest icon.svg logo-mez.png fonts/Inter-Regular.woff2 fonts/Inter-Medium.woff2 fonts/Inter-SemiBold.woff2 fonts/Inter-LICENSE.txt; do test -s "$f"; done
           node --check app.js
           node --check proto.js
           node --check alerts.js
           node --check sw.js
-          mkdir -p _site
-          cp index.html app.js proto.js alerts.js sw.js manifest.webmanifest icon.svg _site/
+          mkdir -p _site/fonts
+          cp index.html app.js proto.js alerts.js sw.js manifest.webmanifest icon.svg logo-mez.png _site/
+          cp fonts/* _site/fonts/
           touch _site/.nojekyll
           ls -la _site
       - uses: actions/configure-pages@v5
